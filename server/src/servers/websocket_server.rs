@@ -29,6 +29,9 @@ use tokio::{
 };
 use yawc::{FrameView, OpCode, WebSocket};
 
+#[cfg(test)]
+mod trade_pair_tests;
+
 pub async fn run_websocket_server(address: &str, ignore_spot: bool, compression_level: u32) -> Result<()> {
     let (internal_message_tx, _) = channel::<Arc<InternalMessage>>(100);
 
@@ -286,7 +289,10 @@ fn coin_to_trades(batch: &Batch<NodeDataFill>) -> HashMap<String, Vec<Trade>> {
                 let mut fills = HashMap::new();
                 fills.insert(f1.1.side, f1);
                 fills.insert(f2.1.side, f2);
-                let trade = Trade::from_fills(fills);
+                let Some(trade) = Trade::from_fills(fills) else {
+                    log::warn!("Skipping invalid fill pair in block {}", batch.block_number());
+                    continue;
+                };
                 let coin = trade.coin.clone();
                 trades.entry(coin).or_insert_with(Vec::new).push(trade);
             }
